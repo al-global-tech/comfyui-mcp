@@ -72,7 +72,7 @@ jobs:
       - name: Nothing private in the logs
         if: always()
         run: |
-          for f in app.log served.log serve.out; do
+          for f in app.log served.log serve.out work.log; do
             [ -f "$f" ] || continue
             if grep -qiE 'token[=:]|bearer |cmcp-pair|pairing|authorization|gh[a-z]_[A-Za-z0-9]{20}|sk-[A-Za-z0-9-]{16}|PRIVATE KEY|[A-Za-z0-9_-]{40,}' "$f"; then
               echo "::warning::$f was left out: it may contain something private"; rm -f "$f"
@@ -81,4 +81,4 @@ jobs:
       - name: What was on the screen
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "seen-${{ matrix.kind }}", path: "shot-*.png\napp.log\nserved.log\nserve.out", retention-days: 3, if-no-files-found: ignore }
+        with: { name: "seen-${{ matrix.kind }}", path: "shot-*.png\napp.log\nserved.log\nserve.out\nwork.log", retention-days: 3, if-no-files-found: ignore }
