@@ -1,22 +1,8 @@
 #!/bin/bash
 # press.sh <button name>: presses a button in the app's window the way a screen reader would. Fails when it isn't there.
 case "$(uname)" in
-Darwin) osascript - "$1" <<'A'
-on run argv
-  tell application "System Events" to tell (first process whose name is "comfyui-mcp-desktop" or name is "ComfyUI MCP")
-    repeat with e in (entire contents of window 1)
-      try
-        if (role of e is in {"AXButton", "AXRadioButton", "AXTab"}) and ((name of e is item 1 of argv) or (description of e is item 1 of argv) or (title of e is item 1 of argv)) then
-          perform action "AXPress" of e
-          return "pressed"
-        end if
-      end try
-    end repeat
-  end tell
-  error "no such button"
-end run
-A
-;;
+Darwin) [ -x ./press-mac ] || xcrun swiftc -O -o press-mac "$(dirname "$0")/press.swift" || exit 1
+  ./press-mac "$(pgrep -x comfyui-mcp-desktop | head -1)" "$1" ;;
 Linux) /usr/bin/python3 - "$1" <<'P'
 import sys, gi
 gi.require_version("Atspi", "2.0"); from gi.repository import Atspi

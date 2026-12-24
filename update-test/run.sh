@@ -8,7 +8,9 @@ until_ok(){ local n=$1; shift; for _ in $(seq "$n"); do "$@" >/dev/null 2>&1 && 
 check(){ if "${@:2}"; then echo "PASS $1"; else echo "FAIL $1"; FAILED=1; fi; }
 bridge(){ curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:9199/ | grep -q 426; }
 shot(){ case $K in mac) screencapture -x "shot-$1.png";; appimage|deb) import -window root "shot-$1.png";;
-  windows) powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[Windows.Forms.SystemInformation]::VirtualScreen; \$i=New-Object Drawing.Bitmap \$b.Width,\$b.Height; [Drawing.Graphics]::FromImage(\$i).CopyFromScreen(\$b.Location,[Drawing.Point]::Empty,\$b.Size); \$i.Save((Join-Path (Get-Location) 'shot-$1.png'))";; esac; true; }
+  windows) powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing,UIAutomationClient,UIAutomationTypes; \$A=[Windows.Automation.AutomationElement]; \$p=(Get-Process comfyui-mcp-desktop | Select -First 1).Id
+    \$w=\$A::RootElement.FindFirst('Children',(New-Object Windows.Automation.PropertyCondition(\$A::ProcessIdProperty,\$p))).Current.BoundingRectangle
+    \$i=New-Object Drawing.Bitmap ([int]\$w.Width),([int]\$w.Height); [Drawing.Graphics]::FromImage(\$i).CopyFromScreen([int]\$w.X,[int]\$w.Y,0,0,\$i.Size); \$i.Save((Join-Path (Get-Location) 'shot-$1.png'))";; esac; true; }
 case $K in
 mac) DATA="$HOME/Library/Application Support/io.artokun.comfyui-mcp"; APP="/Applications/ComfyUI MCP.app"
   hdiutil attach -nobrowse -quiet -mountpoint /tmp/dmg old/*mac-apple-silicon.dmg; cp -R "/tmp/dmg/ComfyUI MCP.app" /Applications/; hdiutil detach -quiet /tmp/dmg
@@ -35,8 +37,9 @@ start
 check "the bridge runs" until_ok 200 bridge
 before=$(cat "$DATA/agent.pid"); cp "$DATA/settings.json" settings-before.json
 check "the app asked for an update" until_ok 60 grep -q '200 .*/desktop-latest/latest.json' served.log
-check "Settings opens" until_ok 30 bash "$HERE/press.sh" Settings; shot before
-check "Update is pressed" until_ok 30 bash "$HERE/press.sh" Update
+press(){ until_ok 30 bash "$HERE/press.sh" "$1" || { bash "$HERE/press.sh" "$1"; return 1; }; }
+check "Settings opens" press Settings; sleep 1; shot before
+check "Update is pressed" press Update
 if [ "$WANT" = pass ]; then
   is_new(){ [ "$(version)" = "$NEW" ]; }; back(){ bridge && [ "$(cat "$DATA/agent.pid")" != "$before" ]; }
   check "$NEW is installed" until_ok 120 is_new
