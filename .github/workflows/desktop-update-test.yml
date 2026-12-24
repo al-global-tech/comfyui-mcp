@@ -63,7 +63,7 @@ jobs:
           touch served.log
           if [ "$RUNNER_OS" = Windows ]; then node update-test/serve.mjs files tls.pem tls.key > serve.out 2>&1 &
           else sudo "$(command -v node)" update-test/serve.mjs files tls.pem tls.key > serve.out 2>&1 & fi
-          sleep 3; curl -sS --ssl-no-revoke https://github.com/artokun/comfyui-mcp/releases/download/desktop-latest/latest.json | head -c 80; echo
+          sleep 3; curl -sS --ssl-no-revoke --retry 10 --retry-delay 2 --retry-all-errors https://github.com/artokun/comfyui-mcp/releases/download/desktop-latest/latest.json | head -c 80; echo
           t=(bash update-test/run.sh "${{ matrix.kind }}" "$OLD" "$NEW" "$WANT")
           if [ "$RUNNER_OS" = Linux ]; then
             export GTK_MODULES=gail:atk-bridge ACCESSIBILITY_ENABLED=1

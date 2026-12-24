@@ -3,7 +3,7 @@
 # Installs the public app, presses Update, and checks what is installed and running afterwards.
 # "refuse": the files carry another version's signature, so the app must keep the old version.
 set -u; K=$1 OLD=$2 NEW=$3 WANT=$4; HERE=$(cd "$(dirname "$0")" && pwd); FAILED=0
-export ANTHROPIC_API_KEY=not-a-real-key   # so that the bridge starts
+export ANTHROPIC_API_KEY=not-a-real-key ANTHROPIC_AUTH_TOKEN=made-up   # so that the bridge starts
 export ANTHROPIC_BASE_URL=http://127.0.0.1:47491 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1   # messages go to work.mjs, never out
 until_ok(){ local n=$1; shift; for _ in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
 check(){ if "${@:2}"; then echo "PASS $1"; else echo "FAIL $1"; FAILED=1; fi; }
@@ -48,7 +48,8 @@ check "a reply isn't cut off while an update is offered" until_ok 45 noted "offe
 check "the bridge wasn't restarted meanwhile" [ "$(cat "$DATA/agent.pid")" = "$before" ]
 echo "press 40" > work.ask
 check "the agent is writing another reply" until_ok 45 noted "press: the reply began"
-check "Update is pressed" press Update; shot pressed
+update(){ bash "$HERE/press.sh" Update || { bash "$HERE/press.sh" Settings; sleep 1; bash "$HERE/press.sh" Update; }; }
+check "Update is pressed" until_ok 15 update; shot pressed
 if [ "$WANT" = pass ]; then
   is_new(){ [ "$(version)" = "$NEW" ]; }; back(){ bridge && [ "$(cat "$DATA/agent.pid")" != "$before" ]; }
   check "$NEW is installed" until_ok 120 is_new

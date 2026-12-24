@@ -22,7 +22,7 @@ http.createServer((q, r) => {
 }).listen(47491, "127.0.0.1");
 let ws, mid = 0;
 const connect = () => {
-  ws = new WebSocket("ws://127.0.0.1:9199");
+  ws = new WebSocket(`ws://127.0.0.1:${process.env.COMFYUI_MCP_BRIDGE_PORT || 9199}`);
   ws.onopen = () => { note("panel connected"); ws.send(JSON.stringify({ tab_id: "t1", type: "hello", backend: "claude", title: "test" })); };
   ws.onmessage = (m) => { const done = /The (\w+) report is complete/.exec(String(m.data)); if (done && !seen.has(done[1])) { seen.add(done[1]); note(`${done[1]}: the whole reply arrived`); } };
   ws.onclose = () => { note("panel not connected"); setTimeout(connect, 2000); }; ws.onerror = () => {};
