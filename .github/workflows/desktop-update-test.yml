@@ -35,7 +35,7 @@ jobs:
           (cd old && if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS.txt; else shasum -a 256 -c SHA256SUMS.txt; fi)
           for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc x86_64-unknown-linux-gnu; do gh run download "$RUN" -n "desktop-$t" -D files; done
           node desktop/scripts/collect.mjs manifest files "https://github.com/$GH_REPO/releases/download/desktop-v$NEW"
-          node -e 'const v=JSON.parse(require("fs").readFileSync("files/latest.json")).version;if(v!==process.env.NEW)throw Error(v)'
+          NEW=$NEW node -e 'const v=JSON.parse(require("fs").readFileSync("files/latest.json")).version;if(v!==process.env.NEW)throw Error(v)'
       - name: A certificate for github.com that only this machine trusts
         run: |
           export MSYS_NO_PATHCONV=1
