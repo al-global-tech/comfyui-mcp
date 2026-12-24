@@ -4,7 +4,7 @@ name: Desktop Mac parts
 on:
   push:
     branches: ["test/desktop-update*"]
-    paths: [update-test/parts.sh, .github/workflows/desktop-mac-parts.yml]
+    paths: [update-test/parts.sh, update-test/plain.swift, .github/workflows/desktop-mac-parts.yml]
 permissions:
   contents: read
 jobs:

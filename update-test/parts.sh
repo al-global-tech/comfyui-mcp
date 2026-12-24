@@ -19,6 +19,10 @@ sudo "$(command -v node)" "$HERE/serve.mjs" old tls.pem tls.key > serve.out 2>&1
 open -a "$APP" --env ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY --env ANTHROPIC_AUTH_TOKEN=$ANTHROPIC_AUTH_TOKEN --env ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL --env CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 check "the bridge runs" until_ok 200 bridge
 node "$HERE/work.mjs" & WORK=$!; sleep 8; echo "offer 40" > work.ask
+# Is the window drawn? Next to a plain page, at once and later, and after its buttons are pressed.
+xcrun swiftc -O -o plain "$HERE/plain.swift" && ./plain & sleep 25; screencapture -x shot-window-1.png
+bash "$HERE/press.sh" Settings; echo "Settings pressed: $?"; sleep 3; screencapture -x shot-window-2.png
+/usr/bin/log show --last 6m --style compact --predicate 'process == "comfyui-mcp-desktop" OR process BEGINSWITH "com.apple.WebKit"' 2>/dev/null | grep -iE "error|fail|crash|terminat|unrespons|denied|Metal" | cut -c1-260 | tail -25
 check "the agent is writing a reply" until_ok 45 noted "offer: the reply began"
 tree(){ local p; for p in $1; do echo "$p"; tree "$(pgrep -P "$p" | tr '\n' ' ')"; done; }
 PIDS=$(tree "$(pgrep -x comfyui-mcp-desktop)"); echo "--- running"; ps -o pid=,comm= -p "$(echo $PIDS | tr ' ' ',')"
@@ -39,4 +43,4 @@ sleep 60; echo "--- macOS record after the Intel app's Node"; record > parts-rec
 check "macOS recorded the Intel app's Node" eval 'ours | grep -q "intel/ComfyUI MCP.app/Contents/MacOS/comfyui-mcp-node"'
 screencapture -x shot-intel.png
 sudo /usr/bin/log show --last 10m --info --style compact --predicate 'process == "ecosystemagent" AND eventMessage CONTAINS "notification request"' | tail -5
-kill $WORK; exit $FAILED
+kill $WORK; pkill -x plain; exit $FAILED

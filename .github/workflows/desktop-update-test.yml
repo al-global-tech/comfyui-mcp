@@ -5,7 +5,7 @@ name: Desktop update test
 on:
   push:
     branches: ["test/desktop-update*"]
-    paths-ignore: [update-test/parts.sh, .github/workflows/desktop-mac-parts.yml]
+    paths-ignore: [update-test/parts.sh, update-test/plain.swift, .github/workflows/desktop-mac-parts.yml]
 permissions:
   contents: read
   actions: read
