@@ -35,10 +35,11 @@ deb) DATA="$HOME/.local/share/io.artokun.comfyui-mcp"; sudo apt-get install -y "
   version(){ dpkg-query -W -f '${Version}' "$(dpkg-deb -f old/*ubuntu.deb Package)"; }
   genuine(){ dpkg --verify "$(dpkg-deb -f old/*ubuntu.deb Package)"; } ;;
 esac
-# What starts at login: the whole entry, and the program it names.
+# What starts at login: the whole entry, and the program it names. With an administrator's rights, as
+# here, Windows keeps it for the whole computer, otherwise for the person.
 login_item(){ case $K in
   mac) plutil -extract ProgramArguments json -o - "$(grep -l comfyui-mcp-desktop "$HOME"/Library/LaunchAgents/*.plist | head -1)";;
-  windows) powershell -NoProfile -Command '(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).PSObject.Properties | ? { $_.Value -like "*comfyui-mcp-desktop*" } | % { $_.Value }' | tr -d '\r';;
+  windows) powershell -NoProfile -Command '("HKLM","HKCU" | % { Get-ItemProperty ($_ + ":\Software\Microsoft\Windows\CurrentVersion\Run") }).PSObject.Properties | ? { $_.Value -like "*comfyui-mcp-desktop*" } | % { $_.Value }' | tr -d '\r';;
   *) grep -h '^Exec=' "$HOME"/.config/autostart/*.desktop | head -1;; esac; } 2>/dev/null
 login_program(){ case $K in mac) login_item | python3 -c 'import json,sys;print(json.load(sys.stdin)[0])';; windows) login_item | sed -E 's/^"?(.*\.exe).*/\1/';; *) login_item | sed -E 's/^Exec=//; s/ --hidden$//; s/^"(.*)"$/\1/';; esac; }
 has_login(){ [ -n "$(login_item)" ] && [ -e "$(login_program)" ]; }
