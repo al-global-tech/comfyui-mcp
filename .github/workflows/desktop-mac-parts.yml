@@ -1,0 +1,27 @@
+name: Desktop Mac parts
+# Which processors the public Mac app's parts are for, and which of them macOS records
+# as Intel programs. Throwaway machines, no secrets, publishes nothing.
+on:
+  push:
+    branches: ["test/desktop-update*"]
+    paths: [update-test/parts.sh, .github/workflows/desktop-mac-parts.yml]
+permissions:
+  contents: read
+jobs:
+  parts:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { os: [macos-26, xcode-27] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: The public app, both kinds
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: gh release download desktop-v0.1.0 -D old -p '*.dmg'
+      - run: bash update-test/parts.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "parts-${{ matrix.os }}", path: "shot-*.png\nparts-*.txt", retention-days: 3, if-no-files-found: ignore }
