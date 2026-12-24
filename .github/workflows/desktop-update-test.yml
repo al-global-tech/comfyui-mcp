@@ -1,0 +1,84 @@
+name: Desktop update test
+# Proves that the public app updates to a test build, on throwaway machines. It has no
+# secrets, publishes nothing and lives only on its own branch, never on main.
+# update-test/case names the run with the test build's files and what should happen.
+on:
+  push:
+    branches: ["test/desktop-update*"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  update:
+    name: ${{ matrix.kind }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: mac, os: macos-latest }
+          - { kind: windows, os: windows-latest }
+          - { kind: appimage, os: ubuntu-24.04 }
+          - { kind: deb, os: ubuntu-24.04 }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: The public app and the test build
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          . update-test/case; echo "RUN=$RUN OLD=$OLD NEW=$NEW WANT=$WANT" | tr ' ' '\n' >> "$GITHUB_ENV"
+          gh release download "desktop-v$OLD" -D old
+          (cd old && if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS.txt; else shasum -a 256 -c SHA256SUMS.txt; fi)
+          for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc x86_64-unknown-linux-gnu; do gh run download "$RUN" -n "desktop-$t" -D files; done
+          node desktop/scripts/collect.mjs manifest files "https://github.com/$GH_REPO/releases/download/desktop-v$NEW"
+          node -e 'const v=JSON.parse(require("fs").readFileSync("files/latest.json")).version;if(v!==process.env.NEW)throw Error(v)'
+      - name: A certificate for github.com that only this machine trusts
+        run: |
+          export MSYS_NO_PATHCONV=1
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout ca.key -out ca.pem -subj "/CN=Update test" -addext basicConstraints=critical,CA:TRUE
+          openssl req -newkey rsa:2048 -nodes -keyout tls.key -out tls.csr -subj "/CN=github.com"
+          printf 'subjectAltName=DNS:github.com\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > ext
+          openssl x509 -req -in tls.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile ext -out tls.pem
+          case "$RUNNER_OS" in
+            macOS) sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem
+              echo "127.0.0.1 github.com" | sudo tee -a /etc/hosts; sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder ;;
+            Windows) powershell -NoProfile -Command 'Import-Certificate ca.pem -CertStoreLocation Cert:\LocalMachine\Root; Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 github.com"; ipconfig /flushdns' ;;
+            Linux) sudo cp ca.pem /usr/local/share/ca-certificates/update-test.crt; sudo update-ca-certificates
+              echo "127.0.0.1 github.com" | sudo tee -a /etc/hosts ;;
+          esac
+      - name: Linux desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox imagemagick dbus-x11 at-spi2-core gir1.2-atspi-2.0 python3-gi libfuse2t64 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 polkitd pkexec
+          # A person would type their password here.
+          echo 'polkit.addRule(function(a,s){ if (a.id == "org.freedesktop.policykit.exec") return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/00-update-test.rules
+          sudo systemctl restart polkit
+      - name: Update
+        run: |
+          touch served.log
+          if [ "$RUNNER_OS" = Windows ]; then node update-test/serve.mjs files tls.pem tls.key > serve.out 2>&1 &
+          else sudo "$(command -v node)" update-test/serve.mjs files tls.pem tls.key > serve.out 2>&1 & fi
+          sleep 3; curl -sS --ssl-no-revoke https://github.com/artokun/comfyui-mcp/releases/download/desktop-latest/latest.json | head -c 80; echo
+          t=(bash update-test/run.sh "${{ matrix.kind }}" "$OLD" "$NEW" "$WANT")
+          if [ "$RUNNER_OS" = Linux ]; then
+            export GTK_MODULES=gail:atk-bridge ACCESSIBILITY_ENABLED=1
+            xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- bash -c 'gsettings set org.gnome.desktop.interface toolkit-accessibility true || true; openbox & sleep 2; exec "$@"' _ "${t[@]}"
+          else "${t[@]}"; fi
+      - name: Nothing private in the logs
+        if: always()
+        run: |
+          for f in app.log served.log serve.out; do
+            [ -f "$f" ] || continue
+            if grep -qiE 'token[=:]|bearer |cmcp-pair|pairing|authorization|gh[a-z]_[A-Za-z0-9]{20}|sk-[A-Za-z0-9-]{16}|PRIVATE KEY|[A-Za-z0-9_-]{40,}' "$f"; then
+              echo "::warning::$f was left out: it may contain something private"; rm -f "$f"
+            fi
+          done
+      - name: What was on the screen
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "seen-${{ matrix.kind }}", path: "shot-*.png\napp.log\nserved.log\nserve.out", retention-days: 3, if-no-files-found: ignore }
