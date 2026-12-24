@@ -12,6 +12,8 @@ shot(){ case $K in mac) screencapture -x "shot-$1.png";; appimage|deb) import -w
   windows) powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing,UIAutomationClient,UIAutomationTypes; \$A=[Windows.Automation.AutomationElement]; \$p=(Get-Process comfyui-mcp-desktop | Select -First 1).Id
     \$w=\$A::RootElement.FindFirst('Children',(New-Object Windows.Automation.PropertyCondition(\$A::ProcessIdProperty,\$p))).Current.BoundingRectangle
     \$i=New-Object Drawing.Bitmap ([int]\$w.Width),([int]\$w.Height); [Drawing.Graphics]::FromImage(\$i).CopyFromScreen([int]\$w.X,[int]\$w.Y,0,0,\$i.Size); \$i.Save((Join-Path (Get-Location) 'shot-$1.png'))";; esac; true; }
+# The Windows installer starts the app through the desktop, which only knows the person's own settings.
+[ $K = windows ] && powershell -NoProfile -Command '"ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","ANTHROPIC_BASE_URL","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" | % { [Environment]::SetEnvironmentVariable($_, [Environment]::GetEnvironmentVariable($_), "User") }'
 case $K in
 mac) DATA="$HOME/Library/Application Support/io.artokun.comfyui-mcp"; APP="/Applications/ComfyUI MCP.app"
   hdiutil attach -nobrowse -quiet -mountpoint /tmp/dmg old/*mac-apple-silicon.dmg; cp -R "/tmp/dmg/ComfyUI MCP.app" /Applications/; hdiutil detach -quiet /tmp/dmg
@@ -76,6 +78,7 @@ if [ "$WANT" = pass ]; then
   echo "settings before and after:"; cat settings-before.json; echo; cat "$DATA/settings.json"; echo
   check "the added address survived" grep -q "$OTHER" "$DATA/settings.json"
   start; sleep 8; check "opening it again starts no second app" one_app
+  check "Home opens in $NEW" press Home; sleep 1; shot home-after
   check "Settings opens in $NEW" press Settings; sleep 2; shot settings-after
   check "ComfyUI opens in $NEW" press ComfyUI; sleep 2; shot places-after
   press Settings; check "Quit is pressed" press Quit

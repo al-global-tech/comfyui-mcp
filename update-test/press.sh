@@ -21,8 +21,8 @@ P
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A=[Windows.Automation.AutomationElement]; $p=(Get-Process comfyui-mcp-desktop -EA Stop | Select -First 1).Id
 $w=$A::RootElement.FindAll("Children",(New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty,$p)))
-foreach($x in $w){ $e=$x.FindFirst("Descendants",(New-Object Windows.Automation.PropertyCondition($A::NameProperty,"'"$1"'")))
- if($e){ $q=$null
+foreach($x in $w){ $all=$x.FindAll("Descendants",(New-Object Windows.Automation.PropertyCondition($A::NameProperty,"'"$1"'")))
+ foreach($e in $all){ $q=$null   # words beside a button can have the same name
   if($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$q)){ $q.Invoke(); exit 0 }
   if($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$q)){ $q.Select(); exit 0 }
   if($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$q)){ $q.Toggle(); exit 0 } } }
