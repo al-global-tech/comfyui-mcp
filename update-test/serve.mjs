@@ -9,6 +9,6 @@ https.createServer({ cert: fs.readFileSync(cert), key: fs.readFileSync(key) }, (
   const file = m && join(dir, basename(m[2]));
   if (!file || !fs.existsSync(file)) { log(`404 ${q.url}`); r.statusCode = 404; return r.end(); }
   log(`200 ${q.url}`); r.setHeader("content-length", fs.statSync(file).size); fs.createReadStream(file).pipe(r);
-}).listen(443);
+}).listen(443, "127.0.0.1");
 const j = { "/system_stats": { system: { os: "posix", comfyui_version: "0.3.70" }, devices: [] }, "/queue": { queue_running: [], queue_pending: [] }, "/extensions": ["/extensions/p/comfyui-mcp-panel.js"], "/object_info": {} };
 http.createServer((q, r) => { const a = j[q.url.split("?")[0]]; r.writeHead(a ? 200 : 404, { "content-type": "application/json" }); r.end(JSON.stringify(a ?? {})); }).listen(8188, "127.0.0.1");
