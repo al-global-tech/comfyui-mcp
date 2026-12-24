@@ -1,4 +1,4 @@
-RUN=51414742246  # desktop-v0.1.0-rc6, signed for 0.1.0
+RUN=51527081743  # desktop-v0.1.1-rc1, signed for 0.1.1
 OLD=0.1.0
 NEW=0.1.1
-WANT=refuse
+WANT=pass

@@ -9,7 +9,7 @@ gi.require_version("Atspi", "2.0"); from gi.repository import Atspi
 def walk(n, depth=0):
     if n is None or depth > 40: return False
     try:
-        if n.get_name() == sys.argv[1] and n.get_role_name() in ("push button", "button", "page tab"):
+        if n.get_name() == sys.argv[1] and n.get_role_name() in ("push button", "button", "page tab", "check box"):
             a = n.get_action_iface()
             if a and a.get_n_actions(): return a.do_action(0)
         return any(walk(n.get_child_at_index(i), depth + 1) for i in range(n.get_child_count()))
@@ -24,6 +24,7 @@ $w=$A::RootElement.FindAll("Children",(New-Object Windows.Automation.PropertyCon
 foreach($x in $w){ $e=$x.FindFirst("Descendants",(New-Object Windows.Automation.PropertyCondition($A::NameProperty,"'"$1"'")))
  if($e){ $q=$null
   if($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$q)){ $q.Invoke(); exit 0 }
-  if($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$q)){ $q.Select(); exit 0 } } }
+  if($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$q)){ $q.Select(); exit 0 }
+  if($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$q)){ $q.Toggle(); exit 0 } } }
 exit 1' ;;
 esac

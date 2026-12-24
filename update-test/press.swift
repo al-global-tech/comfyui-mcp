@@ -10,7 +10,7 @@ func text(_ e: AXUIElement) -> String {
 var seen: [String] = []
 func walk(_ e: AXUIElement, _ depth: Int) -> Bool {
   let role = get(e, kAXRoleAttribute) as? String ?? "?"
-  if ["AXButton", "AXRadioButton", "AXTab"].contains(role) {
+  if ["AXButton", "AXRadioButton", "AXTab", "AXCheckBox"].contains(role) {
     let name = text(e); seen.append("\(role) \(name)")
     if name == want { return AXUIElementPerformAction(e, kAXPressAction as CFString) == .success }
   }
